@@ -1,0 +1,36 @@
+[project]
+name = "hfl-client-groups"
+version = "1.0.0"
+description = "Averaging schedules for hierarchical federated learning: relay, client groups, or everybody nearby"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "h5py",
+    "matplotlib",
+    "numpy",
+    "scipy>=1.9",
+    "torch",
+    "torchvision",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["hflgroups"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
