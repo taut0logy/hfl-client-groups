@@ -59,17 +59,17 @@ def curves():
     schedules = [
         ("relay (5, 1)", 5, 1, INK, "-"),
         ("groups (20, 4)", 5, AVERAGES, "#00976c", (0, (5, 1.5))),
-        ("relay (10, 1), half as many averages", 10, 1, "#d9591b", (0, (1.2, 1.2))),
+        ("relay (10, 1), double interval", 10, 1, "#d9591b", (0, (1.2, 1.2))),
     ]
-    limits = {
-        "fmnist": (0.60, 0.84),
-        "femnist": (0.35, 0.75),
-        "cifar10": (0.35, 0.69),
-        "cifar100": (0.10, 0.38),
+    panels = {
+        "fmnist": ("(a) Fashion-MNIST, LeNet-5", (0.60, 0.84)),
+        "femnist": ("(b) FEMNIST, CNN", (0.35, 0.75)),
+        "cifar10": ("(c) CIFAR-10, CNN", (0.35, 0.69)),
+        "cifar100": ("(d) CIFAR-100, ResNet-18", (0.10, 0.38)),
     }
 
-    fig, axes = plt.subplots(2, len(TASKS), figsize=(7.1, 2.65), sharey="col")
-    for (top, bottom), (task, title) in zip(axes.T, TASKS.items(), strict=True):
+    fig, axes = plt.subplots(2, len(panels), figsize=(7.1, 2.65), sharey="col")
+    for (top, bottom), (task, (title, limits)) in zip(axes.T, panels.items(), strict=True):
         for label, interval, averages, color, style in schedules:
             runs = [
                 accuracy(task, partition, stream, interval, averages)
@@ -81,20 +81,21 @@ def curves():
             look = {"color": color, "ls": style, "lw": 1.3, "label": label}
             top.plot(visit * interval * averages, mean, **look)
             bottom.plot(visit * bill(1, 1 / q, averages), mean, **look)
-        top.set_title("CIFAR-100, ResNet-18" if task == "cifar100" else title)
         top.set(xlim=(0, EPOCHS), xticks=(0, 240, 480), xlabel="Local epochs per client")
-        top.set_ylim(limits[task])
-        bottom.set(xlim=(0, 96), xticks=(0, 48, 96), xlabel="Traffic (cloud visits)")
+        top.set_ylim(limits)
+        bottom.set(xlim=(0, 96), xticks=(0, 48, 96))
+        bottom.set_xlabel(f"Upload cost (units of $R$)\n{title}", linespacing=1.7)
     for ax in axes.flat:
+        ax.yaxis.set_major_locator(plt.MultipleLocator(0.1))
         ax.grid(axis="y", color=GRID, lw=0.5)
     for ax in axes[:, 0]:
         ax.set_ylabel("Test accuracy")
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(
-        handles, labels, frameon=False, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.03)
+        handles, labels, frameon=False, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.02)
     )
-    fig.tight_layout(rect=(0, 0, 1, 0.97), h_pad=0.8, w_pad=0.6)
+    fig.tight_layout(rect=(0, 0.06, 1, 1), h_pad=0.8, w_pad=0.6)
     save(fig, "curves")
 
 
@@ -137,19 +138,24 @@ def cost_against_price():
 
     ratios = price("R") / price("A_common")
     ax.plot(ratios, np.full(len(ratios), 0.045), "|", color=INK, ms=5, mew=0.6)
-    ax.text(98, 0.11, "the 48 deployments", ha="right", va="bottom", color=SOFT, fontsize=7)
+    ax.text(98, 0.11, "the 48 scenarios", ha="right", va="bottom", color=SOFT, fontsize=7)
 
     ax.set(xscale="log", xlim=(1, 100), ylim=(0, 1.3))
-    ax.set_xlabel("Price ratio $q$ (cloud visit / round of group averages)")
+    ax.set_xlabel("Price ratio $q$ (cloud / group aggregation)")
     ax.set_ylabel("Cost relative to the relay")
     ticks = [1, 2, 5, 10, 20, 50, 100]
     ax.set_xticks(ticks, map(str, ticks))
     ax.minorticks_off()
     ax.grid(axis="y", color=GRID, lw=0.5)
+    handles, labels = ax.get_legend_handles_labels()
+    # The legend is filled by columns: the tasks first, then the ideal curve and the range.
+    order = [1, 4, 2, 5, 3, 0]
     ax.legend(
+        [handles[i] for i in order],
+        [labels[i] for i in order],
         frameon=False,
-        loc="lower center",
-        bbox_to_anchor=(0.46, 0.97),
+        loc="upper center",
+        bbox_to_anchor=(0.46, -0.27),
         ncol=3,
         fontsize=7,
         handlelength=2.2,
@@ -172,7 +178,7 @@ def groups_or_everybody(tasks=("fmnist", "cifar10")):
     fig, axes = plt.subplots(
         1, len(tasks), figsize=(3.45, 1.62), sharey=True, gridspec_kw={"wspace": 0.08}
     )
-    for ax, task in zip(axes, tasks, strict=True):
+    for ax, letter, task in zip(axes, "ab", tasks, strict=True):
         results = plan_results(task)
         psi = geometric_mean([plan["psi"] for plan in results])
         ax.axhline(1, color=SOFT, lw=0.7, zorder=1)
@@ -198,23 +204,20 @@ def groups_or_everybody(tasks=("fmnist", "cifar10")):
             label="Proposition 2",
             zorder=4,
         )
-        ax.text(1.75, 1.33, "everybody\ncheaper", ha="right", **note)
+        ax.text(1.75, 1.33, "full aggregation\ncheaper", ha="right", **note)
         ax.text(0.64, 0.85, "groups\ncheaper", **note)
         ax.set(xlim=(0.6, 1.75), ylim=(0.74, 1.5))
-        ax.set_title(TASKS[task], fontsize=8, pad=3)
+        ax.set_xlabel(f"Relative price $F/A$\n({letter}) {TASKS[task]}", linespacing=1.7)
         ax.set_xticks([0.6, 1, 1.4], ["0.6", "1", "1.4"])
         ax.set_yticks([0.8, 1, 1.2, 1.4], ["0.8", "1", "1.2", "1.4"])
-    axes[0].set_ylabel("Cost, groups / everybody")
-    fig.supxlabel(
-        "Price of averaging everybody / price inside the groups, $F/A$", fontsize=8, y=-0.13
-    )
+    axes[0].set_ylabel("Cost ratio, groups / full")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(
         handles,
         labels,
         frameon=False,
-        loc="lower center",
-        bbox_to_anchor=(0.5, 0.97),
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.2),
         ncol=4,
         fontsize=7,
         handletextpad=0.3,

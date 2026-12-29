@@ -1,4 +1,4 @@
-# When does hierarchical federated learning need client groups?
+# When Is Client Grouping Worthwhile in Hierarchical Federated Learning? A Network-Cost Analysis
 
 Code and data for the paper of the same name.
 
@@ -10,7 +10,7 @@ traffic that training needs to reach a target accuracy:
 |---|---|---|
 | Relay | Always at the cloud. Sites on the way only add models up. | m R |
 | Groups | m - 1 times inside client groups, then once at the cloud | R + (m - 1) A |
-| Everybody nearby | m - 1 times over all clients at sites that exchange models, then once at the cloud | R + (m - 1) F |
+| Full aggregation at the edge | m - 1 times over all clients at sites that exchange models, then once at the cloud | R + (m - 1) F |
 
 R is the price of a cloud visit, A that of a round of group averages, and F that of one average over
 all clients nearby.

@@ -150,15 +150,16 @@ def planners_table():
 
 
 def exchange_row(costs, lost):
-    best = (costs.argmin(0) == GROUPS).sum()
+    relay = (costs[GROUPS] < costs[RELAY]).sum()
+    both = (costs[GROUPS] < np.minimum(costs[RELAY], costs[EVERYBODY])).sum()
     everybody, groups = geometric_mean(costs[EVERYBODY]), geometric_mean(costs[GROUPS])
-    return f"{everybody:<8.2f}{groups:<8.2f}{best:<8d}{lost:<8.1f}"
+    return f"{everybody:<8.2f}{groups:<8.2f}{relay:<8d}{both:<8d}{lost:<8.1f}"
 
 
 def exchange_table():
     print("\nTable V. Cost relative to the relay if sites can exchange models")
-    print(f"{'':20s}{'planned per network':32s}common groups")
-    print(f"{'':15s}tau  " + 2 * f"{'all':8s}{'groups':8s}{'best':8s}{'lost':8s}")
+    print(f"{'':20s}{'planned per network':40s}common groups")
+    print(f"{'':15s}tau  " + 2 * f"{'full':8s}{'groups':8s}{'relay':8s}{'both':8s}{'loss':8s}")
     for task, title in TASKS.items():
         for interval in INTERVALS:
             tables = [visits(task, p, interval) for p in PARTITIONS[task]]
@@ -177,7 +178,7 @@ def exchange_table():
             else:  # CIFAR-100 was trained with the common groups only
                 R, F = price("exchange_planned", "R"), price("exchange_planned", "F")
                 everybody = geometric_mean(three_costs(table, R, F, F)[EVERYBODY])
-                left = f"{everybody:<8.2f}" + 3 * f"{'-':8s}"
+                left = f"{everybody:<8.2f}" + 4 * f"{'-':8s}"
             print(f"{title:15s}{interval:<5d}{left}{right}")
 
 

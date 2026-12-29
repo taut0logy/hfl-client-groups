@@ -261,8 +261,17 @@ def break_even():
         )
     line("deployments with q above 1.7 and above 2", (q > 1.7).sum(), (q > 2).sum())
 
-    table = np.concatenate([task_visits("fmnist", i) for i in INTERVALS])
-    table = reached(table, RELAY)
+    for task, title in TASKS.items():
+        requests = np.concatenate([task_visits(task, i) for i in INTERVALS])
+        requests = reached(requests, RELAY)
+        g, r = requests[:, GROUPS], requests[:, RELAY]
+        wins = [np.sum(g * (x + AVERAGES - 1) < r * x) for x in q[q > 2]]
+        line(
+            f"{title}, common groups, strict savings at q above 2",
+            f"{min(wins)} to {max(wins)} of {len(requests)}",
+            f"{np.isinf(g).sum()} group misses",
+        )
+    table = reached(np.concatenate([task_visits("fmnist", i) for i in INTERVALS]), RELAY)
     phi = table[:, GROUPS] / table[:, RELAY]
     needed = np.array([break_even_price(x, AVERAGES) for x in phi])
     line(
@@ -437,7 +446,7 @@ def exchange():
             )
             always_everybody(costs)
 
-    heading("F. Time")
+    heading("D. Time with exchange")
     for interval in INTERVALS:
         for rate in (100, 20, 5):
             limits = {
@@ -451,6 +460,8 @@ def exchange():
                     for name, x in limits.items()
                 ),
             )
+    compare_baselines()
+    checkpoint_policy()
     which_schedule()
     ninety()
 
@@ -466,8 +477,91 @@ def always_everybody(costs):
     )
 
 
+def compare_baselines():
+    """One comparison per task, interval and scenario using Table V's joint hits."""
+    heading("F and H. Choice of baseline with network-specific groups")
+    rows = []
+    for task in PLANNED_TASKS:
+        task_costs = []
+        for interval in INTERVALS:
+            task_costs.append(planned_costs(task, interval))
+            visits_by_network = [
+                case["visits"] for case in planned_cases(task, "location", intervals=[interval])
+            ]
+            visits_all = np.concatenate(visits_by_network)
+            line(
+                f"{TASKS[task]}, interval {interval}, misses (relay, full, groups)",
+                tuple(np.isinf(visits_all).sum(axis=0).tolist()),
+                f"out of {len(visits_all)}",
+            )
+        costs = np.hstack(task_costs)
+        rows.append(costs)
+        changed = (costs[GROUPS] < costs[RELAY]) & (costs[EVERYBODY] < costs[GROUPS])
+        line(f"{TASKS[task]}, full cheaper than groups, groups cheaper than relay", changed.sum())
+
+    costs = np.hstack(rows)
+    relay, full, groups = costs[RELAY], costs[EVERYBODY], costs[GROUPS]
+    best = np.minimum(relay, full)
+    changed = (groups < relay) & (full < groups)
+    premium = groups[changed] / full[changed] - 1
+    line(
+        f"Of {len(groups)} comparisons",
+        f"groups cheaper than relay {(groups < relay).sum()}",
+        f"groups cheapest {(groups < best).sum()}",
+        f"groups save at least 5% over both {(groups <= 0.95 * best).sum()}",
+    )
+    line(
+        f"Of {changed.sum()} cases where full beats groups and groups beat relay",
+        f"median group premium over full {np.median(premium) * 100:.2f}%",
+        f"premium of at least 5% in {(premium >= 0.05).sum()}",
+    )
+
+
+def checkpoint_policy():
+    """Reuse Table V's joint hits. Edge prices depend on the network alone."""
+    heading("F. Full aggregation and the timing of global checkpoints")
+    pairs = [(task, interval) for task in PLANNED_TASKS for interval in INTERVALS]
+    R, F, A = (price("exchange_planned", k) for k in "RFA")
+
+    def switches(omit=None, streams=STREAMS):
+        count = 0
+        for task, interval in pairs:
+            keep = [p for p in PARTITIONS[task] if (task, p) != omit]
+            relay, full, groups = planned_costs(task, interval, partitions=keep, streams=streams)
+            count += ((full < groups) & (groups < relay)).sum()
+        return count
+
+    dropped = [switches((t, p)) for t in PLANNED_TASKS for p in PARTITIONS[t]]
+    line("Switches when omitting one partition", min(dropped), max(dropped))
+    line("Switches by mini-batch sequence", *(switches(streams=(s,)) for s in STREAMS))
+    line("Scenarios with F below R", (F < R).sum(), f"of {len(R)}")
+    delayed = 0
+    local = []
+    for network in NETWORKS:
+        here = on_network(network)
+        assert np.ptp(A[here]) == np.ptp(F[here]) == 0
+        a, f = A[here][0], F[here][0]
+        changed = 0
+        for task, interval in pairs:
+            relay, full, groups = planned_costs(task, interval)[:, here]
+            delayed += (full > relay).sum()
+            changed += ((full < groups) & (groups < relay)).sum()
+            cases = planned_cases(task, "location", [network], [interval])
+            table = np.concatenate([case["visits"] for case in cases])
+            nr, nf, ng = reached(table).T
+            group_cost = ng * (f + (AVERAGES - 1) * a)
+            matched = geometric_mean(group_cost / (AVERAGES * nf * f))
+            immediate = geometric_mean(group_cost / (nr * f))
+            local.append((matched < 1, immediate < 1, np.isfinite(table).all()))
+        line(f"Switches on {network}", changed)
+    line("Full costs more to target than the relay", delayed)
+    matched, immediate, complete = np.array(local).T
+    line(f"Group wins at the edge in {len(local)} cases", matched.sum(), immediate.sum())
+    line("Reversals without misses", (matched & ~immediate & complete).sum(), f"of {complete.sum()}")
+
+
 def which_schedule():
-    heading("F. Which schedule to choose")
+    heading("F and H. Which schedule to choose")
     trained = []
     for task in PLANNED_TASKS:
         title, plans = TASKS[task], plan_results(task)
@@ -490,6 +584,7 @@ def which_schedule():
 
         common = [p["psi"] for p in different if p["groups"] == "common"]
         new = [p for p in different if p["groups"] != "common"]
+        line(f"{title}, common and other assignments", len(common), len(new))
         cost = np.array([p["cost"] for p in new])
         psi = geometric_mean(common)
         predicted = np.array([proposition(psi, p["ratio"], p["network"]) for p in new])
@@ -497,6 +592,14 @@ def which_schedule():
         cheapest = np.minimum(cost, 1)
         paid = geometric_mean(np.where(predicted < 1, cost, 1) / cheapest)
         paid_everybody = geometric_mean(1 / cheapest)
+        by_price = np.array([p["ratio"] > 1 for p in new])
+        paid_price = geometric_mean(np.where(by_price, cost, 1) / cheapest)
+        line(
+            f"{title}, choosing the cheaper intermediate round",
+            f"{(by_price == (cost < 1)).sum()} of {len(new)} correct",
+            f"excess cost by price {100 * (paid_price - 1):.2f}%",
+            f"with estimated visits {100 * (paid - 1):.2f}%",
+        )
         line(
             f"{title}, psi from the common groups {psi:.3f}",
             f"by partition {span(common)}",
