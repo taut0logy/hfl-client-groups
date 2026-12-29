@@ -552,12 +552,21 @@ def checkpoint_policy():
             group_cost = ng * (f + (AVERAGES - 1) * a)
             matched = geometric_mean(group_cost / (AVERAGES * nf * f))
             immediate = geometric_mean(group_cost / (nr * f))
-            local.append((matched < 1, immediate < 1, np.isfinite(table).all()))
+            local.append((matched, immediate, np.isfinite(table).all()))
         line(f"Switches on {network}", changed)
     line("Full costs more to target than the relay", delayed)
-    matched, immediate, complete = np.array(local).T
+    fourth, every, clean = np.array(local).T
+    matched, immediate, complete = fourth < 1, every < 1, clean.astype(bool)
     line(f"Group wins at the edge in {len(local)} cases", matched.sum(), immediate.sum())
     line("Reversals without misses", (matched & ~immediate & complete).sum(), f"of {complete.sum()}")
+    for policy, ratios in (("every fourth round", fourth), ("every global update", every)):
+        # One row per network and one column per task and interval.
+        means = geometric_mean(ratios.reshape(len(NETWORKS), len(pairs)), axis=0)
+        line(
+            f"Local evaluation, {policy}",
+            f"mean group cost relative to full {means.min():.4f} to {means.max():.4f}",
+            f"group savings of at least 5% in {(ratios <= 0.95).sum()} of {len(ratios)}",
+        )
 
 
 def which_schedule():
