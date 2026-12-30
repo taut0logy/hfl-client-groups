@@ -82,7 +82,10 @@ models are averaged.
 Datasets are downloaded to `data/` when they are first used. Set `HFL_DATA` to use another folder.
 
 `python reproduce.py --list` numbers the stored runs, and `python reproduce.py 0 --visits 2` trains
-run 0 again up to the second cloud visit and prints both accuracies.
+run 0 again up to the second cloud visit and prints both accuracies. A run repeats exactly on the
+same machine with the same number of threads. Other processors, thread counts and library versions
+round differently, and training amplifies the differences. The first cloud visit of run 283, for
+example, ended between 0.639 and 0.645 on two machines.
 
 ## Data
 
@@ -96,6 +99,18 @@ run 0 again up to the second cloud visit and prints both accuracies.
 | `interval`, `averages` | Local epochs between two averages, and averages per cloud visit |
 | `groups` | Client groups, a file in `groups/` or an entry of `groups/planned.json`. Empty for the relay. |
 | `accuracy` | Test accuracy before training and after every cloud visit |
+
+`results/prices.json` holds the prices of 48 deployments: four networks, four cloud locations and
+three price factors.
+
+| Field | Meaning |
+|---|---|
+| `R`, `R_unlimited` | Cloud visit if a site adds up at most ten models, or any number |
+| `A_common`, `A_planned` | Round of averages in the common groups, or in the cheapest three groups of ten |
+| `exchange_common` | R, F and A if sites exchange models. F uses the sites of the common groups. |
+| `exchange_planned` | The same with the planned groups and the cheapest sites for R and F |
+| `exchange_extra_hop` | The same if R and F may also collect at the sites of the planned groups |
+| `plans` | A without and with exchange for all groups of the experiments |
 
 `groups/planned.json` contains the groups that were planned for every network: by location, by SHARE
 and by ShapeFL. The two planners were run separately and their code is not part of this repository.

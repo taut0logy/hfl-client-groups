@@ -3,17 +3,7 @@
     python compute_prices.py            # 30 clients, results/prices.json
     python compute_prices.py --ninety   # 90 clients, results/prices_ninety.json
 
-R is the price of a cloud visit, A of a round of group averages and F of an average over all
-clients nearby (hflgroups/prices.py). For 30 clients there are 48 deployments: four networks, four
-cloud sites and three price factors. Each one holds
-
-R, R_unlimited        sites add up at most ten models, or any number
-A_common, A_planned   the common groups, or the cheapest three groups of ten on this network
-exchange_common       R, F and A if sites exchange models; F uses the sites of the common groups
-exchange_planned      the same with the planned groups, and with the cheapest sites for R and F
-exchange_extra_hop    the same if R and F may also collect at the sites of the planned groups
-
-"plans" holds A without and with exchange for all groups of the experiments.
+README.md lists the output fields.
 """
 
 import argparse

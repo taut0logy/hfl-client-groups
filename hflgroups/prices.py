@@ -1,14 +1,8 @@
 """Lowest traffic price of each way to average the models once.
 
-Prices are in kilometres times the price of a kilometre inside the network. The size of the model
-and the price level cancel in every comparison and are left out. The letters follow the paper:
-
-R   a cloud visit, all clients averaged at the cloud
-A   a round of group averages, every group averaged at one site
-F   all clients averaged nearby, at one site
-
-With exchange, sites may also send models to each other. A model or a sum of models can then stop
-at one site on its way, or at two sites with an extra hop.
+Prices are in kilometres inside the network; model size cancels in every comparison.
+R is a cloud visit, A a round of group averages, F an average of all clients at one site.
+With exchange, sites may also send models to each other.
 """
 
 import math

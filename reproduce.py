@@ -3,10 +3,6 @@
     python reproduce.py --list          # number and settings of every run
     python reproduce.py 0               # train run 0 again
     python reproduce.py 0 --visits 2    # stop at the second cloud visit
-
-A run repeats exactly on the same machine with the same number of threads. Other processors, thread
-counts and library versions round differently, and training amplifies the differences. The first
-cloud visit of run 283, for example, ended between 0.639 and 0.645 on two machines.
 """
 
 import argparse

@@ -1,13 +1,9 @@
 """Measure how long models travel through an emulated network.
 
-Every node is a Linux network namespace, every link a pair of virtual interfaces with a limited
-rate and the propagation delay of its length. The cloud is one more node behind the gateway. All
-models travel over TCP along the transfer trees in emulation/.
-
     sudo python3 emulate.py --self-test
     sudo python3 emulate.py uunet Frankfurt --out uunet-Frankfurt.json
 
-Needs Linux, root, and the ip and tc commands of iproute2. No Python packages are used.
+Needs Linux, root and iproute2.
 """
 
 import argparse
